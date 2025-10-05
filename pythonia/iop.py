@@ -1,0 +1,10 @@
+a = "my name is Jose"
+print(a.capitalize())
+print(a.upper())
+print(a.lower())
+print(a.replace("J", "David"))
+print(a.strip("my"))
+print(a.split(" ", 2))
+print("name" in a)
+print(len(a))
+print(a.index("name"))

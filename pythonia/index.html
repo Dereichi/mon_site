@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>To-Do + Game App</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #app {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(12px);
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+      width: 400px;
+      max-width: 90%;
+      text-align: center;
+      animation: fadeIn 0.8s ease;
+    }
+
+    h2 {
+      margin: 0 0 15px;
+      font-size: 24px;
+    }
+
+    input, button {
+      padding: 12px;
+      margin: 6px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    input[type="text"], input[type="password"], input[type="number"] {
+      width: 75%;
+      outline: none;
+    }
+
+    button {
+      background: #ff6f61;
+      color: white;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.3s;
+    }
+
+    button:hover {
+      background: #ff3b2e;
+      transform: translateY(-2px);
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+      text-align: left;
+    }
+
+    li {
+      background: rgba(255,255,255,0.2);
+      margin: 6px 0;
+      padding: 10px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background 0.3s;
+    }
+
+    li:hover {
+      background: rgba(255,255,255,0.3);
+    }
+
+    li.completed span {
+      text-decoration: line-through;
+      opacity: 0.7;
+    }
+
+    #gameModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      z-index: 1000;
+    }
+
+    #gameArea {
+      background: rgba(255,255,255,0.1);
+      padding: 20px;
+      border-radius: 12px;
+      width: 80%;
+      max-width: 500px;
+      text-align: center;
+    }
+
+    #feedback {
+      margin-top: 10px;
+    }
+
+    @keyframes fadeIn {
+      from {opacity: 0; transform: scale(0.95);}
+      to {opacity: 1; transform: scale(1);}
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- Game Modal -->
+  <div id="gameModal">
+    <div id="gameArea">
+      <h2>Code-Breaker Game 🎮</h2>
+      <div id="gameContent"></div>
+      <button onclick="closeGame()">Exit Game</button>
+    </div>
+  </div>
+
+  <script>
+    const app = document.getElementById("app");
+    const gameModal = document.getElementById("gameModal");
+    const gameContent = document.getElementById("gameContent");
+
+    // ---------- LOGIN SYSTEM ----------
+    function renderLogin() {
+      app.innerHTML = `
+        <h2>Login</h2>
+        <input type="text" id="loginUser" placeholder="Username"><br>
+        <input type="password" id="loginPass" placeholder="Password"><br>
+        <button onclick="login()">Login</button>
+        <p>No account? <a href="#" style="color:yellow;" onclick="renderUsernameForm()">Sign up</a></p>
+      `;
+    }
+
+    function login() {
+      const user = document.getElementById("loginUser").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      const savedUser = localStorage.getItem("username");
+      const savedPass = localStorage.getItem("password");
+
+      if (user === savedUser && pass === savedPass) {
+        renderTodoApp();
+      } else {
+        alert("Invalid username or password ❌");
+      }
+    }
+
+    // ---------- SIGN UP ----------
+    function renderUsernameForm() {
+      app.innerHTML = `
+        <h2>Sign Up</h2>
+        <p>Choose a username method:</p>
+        <button onclick="generateAuto()">Auto Generate</button>
+        <button onclick="generateCustom()">Custom Generate</button>
+        <br><br>
+        <button onclick="renderLogin()">Back to Login</button>
+      `;
+    }
+
+    function generateAuto() {
+      const adjectives = ["awesome","dangerous","beautiful","fearless","genius"];
+      const nouns = ["animal","tiger","lion","wolf","goat"];
+      const name = prompt("Enter your name:").toLowerCase();
+      const digits = parseInt(prompt("Enter number of digits (e.g., 3):")) || 3;
+      const num = Math.floor(Math.random() * (10**digits - 10**(digits-1))) + 10**(digits-1);
+      const username = `${adjectives[Math.floor(Math.random()*adjectives.length)]}_${nouns[Math.floor(Math.random()*nouns.length)]}_${name}_${num}`;
+      askPassword(username);
+    }
+
+    function generateCustom() {
+      const fullName = prompt("Enter your full name:").split(" ");
+      let first = fullName[0] || "";
+      let middle = fullName[1] || "";
+      let last = fullName[2] || "";
+      let un = first.slice(0,3);
+      let deux = middle.slice(0,3);
+      let trois = last.slice(-3);
+      let digits = Math.floor(Math.random()*900) + 100;
+      const username = (un + deux + trois + digits).toLowerCase();
+      askPassword(username);
+    }
+
+    function askPassword(username) {
+      const password = prompt("Set a password:");
+      if (!password) {
+        alert("Password required ❗");
+        renderUsernameForm();
+        return;
+      }
+      localStorage.setItem("username", username);
+      localStorage.setItem("password", password);
+      localStorage.setItem("tasks", JSON.stringify([]));
+      alert(`Account created!\nUsername: ${username}\nPassword: ${password}`);
+      renderLogin();
+    }
+
+    // ---------- TO-DO APP ----------
+    function renderTodoApp() {
+      const username = localStorage.getItem("username");
+      const tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+      app.innerHTML = `
+        <h2>Welcome, ${username} 👋</h2>
+        <input type="text" id="taskInput" placeholder="Add new task">
+        <button onclick="addTask()">Add</button>
+        <ul id="taskList"></ul>
+        <button onclick="logout()">Logout</button>
+      `;
+      const taskList = document.getElementById("taskList");
+      tasks.forEach((task, index) => {
+        const li = document.createElement("li");
+        li.className = task.completed ? "completed" : "";
+        li.innerHTML = `
+          <span onclick="toggleTask(${index})">${task.text}</span>
+          <button onclick="deleteTask(${index})">❌</button>
+        `;
+        taskList.appendChild(li);
+      });
+    }
+
+    function addTask() {
+      const taskInput = document.getElementById("taskInput");
+      const taskText = taskInput.value.trim();
+      if (taskText) {
+        const tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+        tasks.push({ text: taskText, completed: false });
+        localStorage.setItem("tasks", JSON.stringify(tasks));
+        taskInput.value = "";
+        if (taskText.toLowerCase() === "play game") {
+          openGame();
+        } else {
+          renderTodoApp();
+        }
+      }
+    }
+
+    function toggleTask(index) {
+      const tasks = JSON.parse(localStorage.getItem("tasks"));
+      tasks[index].completed = !tasks[index].completed;
+      localStorage.setItem("tasks", JSON.stringify(tasks));
+      renderTodoApp();
+    }
+
+    function deleteTask(index) {
+      const tasks = JSON.parse(localStorage.getItem("tasks"));
+      tasks.splice(index, 1);
+      localStorage.setItem("tasks", JSON.stringify(tasks));
+      renderTodoApp();
+    }
+
+    function logout() {
+      renderLogin();
+    }
+
+    // ---------- GAME ----------
+    let secretCode = [];
+    let maxAttempts = 0;
+    let attempts = 0;
+
+    function openGame() {
+      gameModal.style.display = "flex";
+      startGame();
+    }
+
+    function closeGame() {
+      gameModal.style.display = "none";
+      renderTodoApp();
+    }
+
+    function startGame() {
+      const difficulty = parseInt(prompt("Choose difficulty (1-9):"));
+      attempts = 0;
+
+      if (difficulty === 1) {
+        secretCode = Array.from({length:3},()=>rand(1,3));
+        maxAttempts = 15;
+      } else if (difficulty === 2) {
+        let min = parseInt(prompt("Min number:"));
+        let max = parseInt(prompt("Max number:"));
+        secretCode = Array.from({length:4},()=>rand(min,max));
+        maxAttempts = 15;
+      } else if (difficulty === 3) {
+        secretCode = Array.from({length:5},()=>rand(1,7));
+        maxAttempts = 12;
+      } else if (difficulty === 4) {
+        secretCode = Array.from({length:6},()=>rand(1,9));
+        maxAttempts = 12;
+      } else if (difficulty === 5) {
+        secretCode = Array.from({length:7},()=>rand(1,11));
+        maxAttempts = 10;
+      } else if (difficulty === 6) {
+        secretCode = Array.from({length:8},()=>rand(1,13));
+        maxAttempts = 10;
+      } else if (difficulty === 7) {
+        secretCode = Array.from({length:9},()=>rand(10,30));
+        maxAttempts = 9;
+      } else if (difficulty === 8) {
+        secretCode = Array.from({length:10},()=>rand(0,100));
+        maxAttempts = 7;
+      } else if (difficulty === 9) {
+        let min = parseInt(prompt("Min number:"));
+        secretCode = Array.from({length:11},()=>rand(min,10000));
+        maxAttempts = 5;
+      } else {
+        alert("Invalid difficulty ❌");
+        closeGame();
+        return;
+      }
+
+      gameContent.innerHTML = `
+        <p>Guess the code! Attempts: 0/${maxAttempts}</p>
+        <input type="text" id="guessInput" placeholder="Enter numbers separated by space">
+        <button onclick="makeGuess()">Guess</button>
+        <div id="feedback"></div>
+      `;
+    }
+
+    function rand(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+
+    function makeGuess() {
+      const guessStr = document.getElementById("guessInput").value.trim();
+      const guessNumbers = guessStr.split(" ").map(n=>parseInt(n));
+      if (guessNumbers.length !== secretCode.length || guessNumbers.some(isNaN)) {
+        alert(`Enter exactly ${secretCode.length} numbers.`);
+        return;
+      }
+      attempts++;
+      if (JSON.stringify(guessNumbers) === JSON.stringify(secretCode)) {
+        document.getElementById("feedback").innerHTML = `<p>🎉 Correct! You win in ${attempts} tries!</p>`;
+        return;
+      }
+      let correctPos = secretCode.filter((n,i)=>guessNumbers[i]===n).length;
+      let correctNum = guessNumbers.filter(n=>secretCode.includes(n)).length - correctPos;
+      document.getElementById("feedback").innerHTML = `
+        <p>Correct in right position: ${correctPos}</p>
+        <p>Correct but wrong position: ${correctNum}</p>
+        <p>Attempts: ${attempts}/${maxAttempts}</p>
+      `;
+      if (attempts >= maxAttempts) {
+        document.getElementById("feedback").innerHTML += `<p>Game Over ❌ Secret was: ${secretCode.join(" ")}</p>`;
+      }
+    }
+
+    // ---------- INIT ----------
+    if (localStorage.getItem("username") && localStorage.getItem("password")) {
+      renderLogin();
+    } else {
+      renderUsernameForm();
+    }
+  </script>
+</body>
+</html>

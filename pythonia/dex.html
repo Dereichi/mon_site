@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Multi-Persona AI Chat — Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f1724;
+    --panel:#0b1220;
+    --muted:#96a0b6;
+    --accent:#7c5cff;
+    --glass: rgba(255,255,255,0.04);
+    --user:#1f2937;
+    --user-text:#e6eef8;
+    --ai-bg:#071133;
+    --success:#22c55e;
+    --danger:#ff6b6b;
+    --shadow: 0 8px 30px rgba(2,6,23,0.6);
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: radial-gradient(1200px 600px at 10% 10%, rgba(124,92,255,0.12), transparent 8%),
+                linear-gradient(180deg,#071226 0%, #07122b 50%, #031024 100%), 
+                var(--bg);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    color:#dbe7ff;
+    padding:28px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .app {
+    width:100%;
+    max-width:1100px;
+    height:86vh;
+    background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));
+    border:1px solid rgba(255,255,255,0.04);
+    border-radius:14px;
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:18px;
+    padding:18px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+
+  /* Sidebar */
+  .sidebar{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    border-radius:10px;
+    padding:14px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .brand{
+    display:flex;
+    gap:10px;
+    align-items:center;
+  }
+  .logo{
+    width:44px;height:44px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),#36d6b1);
+    display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;
+    box-shadow:0 6px 18px rgba(124,92,255,0.15);
+    font-size:18px;
+  }
+  .brand h1{font-size:15px;margin:0}
+  .brand p{margin:0;font-size:12px;color:var(--muted)}
+
+  .personas{
+    display:flex;flex-direction:column;gap:8px;margin-top:6px;
+  }
+  .persona{
+    display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;
+    cursor:pointer;border:1px solid transparent;
+    transition:all .18s ease;
+  }
+  .persona:hover{transform:translateX(6px)}
+  .persona .icon{
+    width:38px;height:38px;border-radius:8px;background:var(--glass);display:flex;align-items:center;justify-content:center;font-weight:700;
+    color:var(--accent);
+  }
+  .persona .meta{flex:1}
+  .persona .meta .name{font-size:13px;margin:0}
+  .persona .meta .desc{font-size:11px;color:var(--muted);margin-top:4px}
+  .persona.active{background:linear-gradient(90deg, rgba(124,92,255,0.08), rgba(54,214,177,0.02));border-color:rgba(124,92,255,0.14)}
+  .controls{margin-top:auto;display:flex;gap:8px;align-items:center;flex-direction:column}
+  .btn{
+    width:100%;padding:9px 12px;border-radius:9px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit;cursor:pointer;font-weight:600;
+  }
+  .btn.primary{background:linear-gradient(90deg,var(--accent),#36d6b1);border:none;color:#07122b}
+  .btn.ghost{background:transparent;border:1px dashed rgba(255,255,255,0.03);font-weight:600}
+  .small{font-size:13px;padding:7px 9px}
+
+  /* Chat area */
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));
+    border-radius:10px;padding:14px;display:flex;flex-direction:column;height:100%;
+  }
+  .panel-header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  .panel-header .title{font-weight:700}
+  .panel-header p{margin:0;color:var(--muted);font-size:13px}
+  .chat-window{
+    flex:1;overflow:auto;padding:18px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01),transparent);
+    border:1px solid rgba(255,255,255,0.02);
+  }
+  .messages{display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%}
+  .msg{display:flex;gap:12px;align-items:flex-start}
+  .msg.ai{justify-content:flex-start}
+  .msg.user{justify-content:flex-end}
+  .bubble{
+    max-width:72%;padding:12px 14px;border-radius:12px;color:var(--user-text);line-height:1.4;font-size:14px;
+    box-shadow:0 8px 24px rgba(2,6,23,0.5);
+    position:relative;
+  }
+  .bubble.ai{background:linear-gradient(180deg,var(--ai-bg),rgba(15,25,60,0.65));border:1px solid rgba(255,255,255,0.02)}
+  .bubble.user{background:linear-gradient(180deg,var(--user),#1b2430);border:1px solid rgba(255,255,255,0.03);color:var(--user-text)}
+  .meta-line{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .avatar{width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#36d6b1);display:flex;align-items:center;justify-content:center;font-weight:800;color:#07122b}
+  .timestamp{font-size:12px;color:var(--muted)}
+
+  /* input area */
+  .composer{display:flex;gap:12px;padding-top:8px;align-items:flex-end}
+  .input-wrap{flex:1;display:flex;flex-direction:column;gap:8px}
+  textarea{width:100%;min-height:64px;max-height:240px;border-radius:10px;padding:12px 12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);color:inherit;resize:vertical;font-family:inherit;font-size:14px;outline:none}
+  .toolbar{display:flex;gap:8px;align-items:center}
+  .tag{font-size:12px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02);color:var(--muted)}
+
+  /* utilities */
+  .row{display:flex;gap:8px;align-items:center}
+  .muted{color:var(--muted);font-size:13px}
+  .tiny{font-size:12px;color:var(--muted)}
+  .kbd{font-family:monospace;background:#07122b;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.02);font-size:12px}
+
+  /* message actions */
+  .msg-actions{display:flex;gap:8px;margin-top:8px}
+  .icon-btn{background:transparent;border:1px solid rgba(255,255,255,0.03);padding:6px;border-radius:8px;color:var(--muted);cursor:pointer}
+  .icon-btn:hover{color:var(--accent);transform:translateY(-2px)}
+
+  /* responsive */
+  @media (max-width:900px){
+    .app{grid-template-columns:1fr; padding:12px}
+    .sidebar{order:2;display:flex;flex-direction:row;overflow:auto}
+    .panel{order:1}
+    .personas{flex-direction:row}
+    .persona{min-width:145px}
+  }
+
+  /* typing cursor */
+  .cursor{display:inline-block;width:6px;height:12px;background:linear-gradient(90deg,var(--accent),#36d6b1);border-radius:3px;margin-left:6px;vertical-align:middle;animation:blink 1s infinite}
+  @keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}
+</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" aria-label="sidebar">
+      <div class="brand">
+        <div class="logo">AI</div>
+        <div>
+          <h1>Multi-Persona Chat</h1>
+          <p class="tiny">Chat with different AI kinds — demo (local).</p>
+        </div>
+      </div>
+
+      <div style="margin-top:6px;font-weight:600;color:var(--muted);font-size:13px">Choose a persona</div>
+      <div class="personas" id="personaList"></div>
+
+      <div class="controls">
+        <button class="btn primary" id="newConvBtn">+ New Conversation</button>
+        <button class="btn ghost" id="exportBtn">Export Conversation</button>
+        <button class="btn" id="importBtn">Import JSON</button>
+        <input type="file" id="fileInput" accept="application/json" style="display:none"/>
+        <div style="width:100%;display:flex;gap:8px">
+          <button class="btn small" id="clearAllBtn">Clear All</button>
+          <button class="btn small" id="resetBtn" title="Reset everything">Reset</button>
+        </div>
+        <div class="tiny" style="margin-top:8px;text-align:center;color:var(--muted)">Shortcuts: <span class="kbd">Enter</span> send, <span class="kbd">Shift+Enter</span> newline</div>
+      </div>
+    </aside>
+
+    <main class="panel" role="main">
+      <div class="panel-header">
+        <div style="display:flex;flex-direction:column">
+          <div class="title" id="panelTitle">Talking to — <span id="activePersonaName">Assistant</span></div>
+          <p id="panelSubtitle" class="tiny">Pick a persona on the left, type below, and the AI will reply in its style.</p>
+        </div>
+        <div style="flex:1"></div>
+        <div class="row">
+          <div class="tag" id="conversationCounter">Messages: 0</div>
+        </div>
+      </div>
+
+      <div class="chat-window" id="chatWindow" aria-live="polite">
+        <div class="messages" id="messages"></div>
+      </div>
+
+      <div class="composer" style="margin-top:12px">
+        <div class="input-wrap">
+          <textarea id="promptInput" placeholder="Write a message... (try: 'Explain recursion like I'm 5' or 'Write a haiku about coffee')" spellcheck="false"></textarea>
+          <div class="toolbar">
+            <div class="row" style="gap:12px">
+              <div class="tag" id="tempTag">Temp: <span id="tempVal">0.7</span></div>
+              <input type="range" id="tempRange" min="0" max="1" step="0.05" value="0.7"/>
+              <div class="tiny" style="margin-left:8px">Tone: </div>
+              <select id="toneSelect" class="small" style="background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit;padding:6px;border-radius:8px">
+                <option value="default">Default</option>
+                <option value="playful">Playful</option>
+                <option value="formal">Formal</option>
+                <option value="sarcastic">Sarcastic</option>
+                <option value="concise">Concise</option>
+              </select>
+            </div>
+
+            <div style="flex:1"></div>
+
+            <div class="row">
+              <button class="btn" id="copyBtn">Copy</button>
+              <button class="btn primary" id="sendBtn">Send</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+<script>
+/*
+  Multi-Persona Chat (front-end only)
+  - Personas define reply style & behavior
+  - Local "AI" generates replies with deterministic, creative templates
+  - Typing animation (streaming)
+  - Save/load conversations in localStorage
+  - Export/import JSON
+*/
+
+/* ---------- Utilities ---------- */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const nowISO = () => new Date().toISOString();
+const fmtTime = iso => new Date(iso).toLocaleString();
+
+/* ---------- Personas (customize to add more) ---------- */
+const PERSONAS = [
+  {
+    id: 'helpful',
+    name: 'Helpful Assistant',
+    short: 'Clear & helpful',
+    icon: 'H',
+    style: 'helpful',
+    description: 'Patient explainer. Structured, clear answers with examples.'
+  },
+  {
+    id: 'creative',
+    name: 'Creative Writer',
+    short: 'Imaginative',
+    icon: 'C',
+    style: 'creative',
+    description: 'Poetic and playful — great for stories, prompts, and metaphors.'
+  },
+  {
+    id: 'concise',
+    name: 'Concise Pro',
+    short: 'Short & sharp',
+    icon: 'S',
+    style: 'concise',
+    description: 'Gives short, precise answers. Bullet points and TL;DRs.'
+  },
+  {
+    id: 'sarcastic',
+    name: 'Sardonic Bot',
+    short: 'Sassy',
+    icon: '!',
+    style: 'sarcastic',
+    description: 'Wry, sarcastic responses (funny — not mean).'
+  },
+  {
+    id: 'technical',
+    name: 'Engineer',
+    short: 'Techy',
+    icon: '</>',
+    style: 'technical',
+    description: 'Detailed technical explanations and code examples.'
+  }
+];
+
+/* ---------- App State ---------- */
+const STORAGE_KEY = 'mp_chat_v1';
+let state = {
+  personaId: PERSONAS[0].id,
+  conversations: {}, // id -> {id,name,personaId,messages: [{role, text, ts}]}
+  activeConvId: null
+};
+
+/* ---------- Persistence ---------- */
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      Object.assign(state, parsed);
+      // basic guard: ensure personas exist
+      if(!state.activeConvId || !state.conversations[state.activeConvId]){
+        state.activeConvId = null;
+      }
+    }
+  }catch(e){
+    console.error('loadState err', e);
+  }
+}
+function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){ console.error('saveState', e) }
+}
+
+/* ---------- Conversation helpers ---------- */
+function createConversation(name = 'New conversation', personaId = PERSONAS[0].id){
+  const id = 'conv_' + Math.random().toString(36).slice(2,9);
+  state.conversations[id] = { id, name, personaId, messages: [] };
+  state.activeConvId = id;
+  saveState();
+  render();
+  return id;
+}
+function getActiveConv(){
+  return state.activeConvId ? state.conversations[state.activeConvId] : null;
+}
+function addMessage(convId, role, text){
+  const conv = state.conversations[convId];
+  if(!conv) return;
+  conv.messages.push({ role, text, ts: nowISO() });
+  saveState();
+}
+
+/* ---------- Fake AI Response Engine ----------
+   Not real ML — uses templates, heuristics, and token-ish randomization.
+   Controlled by "temperature" and "tone".
+*/
+function choosePersona(pid){
+  return PERSONAS.find(p => p.id === pid) || PERSONAS[0];
+}
+
+function sample(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function generateReply({persona, prompt, temp=0.7, tone='default'}) {
+  // Safety: Basic sanitization
+  const cleanPrompt = String(prompt || '').trim().slice(0, 4000);
+  // base fragments
+  const fragments = {
+    helpful: [
+      `Sure — here's a clear run-down of that.`,
+      `Let's break it down step by step.`,
+      `Here are the main points you should take away:`
+    ],
+    creative: [
+      `Imagine a world where ${cleanPrompt.replace(/\.$/,'')}...`,
+      `A spark of an idea: ${cleanPrompt.replace(/\.$/,'')} became a metaphor.`,
+      `Let me weave that into a short scene:`
+    ],
+    concise: [
+      `TL;DR: ${shortSummary(cleanPrompt)}`,
+      `In short: ${shortSummary(cleanPrompt)}`,
+      `3 quick bullets:`
+    ],
+    sarcastic: [
+      `Oh sure — because that's definitely not obvious. Here's the answer.`,
+      `If you insist... here's how it works:`,
+      `Alright, I'll explain this like someone who actually read the manual.`
+    ],
+    technical: [
+      `Here's a technical breakdown.`,
+      `I'll provide a concise algorithm and a code snippet.`,
+      `Let's translate that into concrete steps and an example.`
+    ]
+  };
+
+  const personaStyle = fragments[persona.style] || fragments.helpful;
+
+  // generate body depending on persona style
+  let body = '';
+  switch(persona.style){
+    case 'helpful':
+      body = `${sample(personaStyle)}\n\n${explainBlocks(cleanPrompt, temp, tone)}`;
+      break;
+    case 'creative':
+      body = `${sample(personaStyle)}\n\n${creativeSpin(cleanPrompt, temp)}`;
+      break;
+    case 'concise':
+      body = `${sample(personaStyle)}\n\n${conciseBullets(cleanPrompt, 3)}`;
+      break;
+    case 'sarcastic':
+      body = `${sample(personaStyle)}\n\n${wryExplain(cleanPrompt)}`;
+      break;
+    case 'technical':
+      body = `${sample(personaStyle)}\n\n${technicalExplain(cleanPrompt)}`;
+      break;
+    default:
+      body = `${sample(personaStyle)}\n\n${explainBlocks(cleanPrompt, temp, tone)}`;
+  }
+
+  // tone adjustments
+  if(tone === 'formal') body = body.replace(/\b(yeah|yep|ok)\b/gi, 'yes');
+  if(tone === 'playful') body += `\n\n✨ Hope that made you smile.`;
+  if(tone === 'sarcastic') body = body.replace(/\.$/, ' — seriously.');
+
+  // temperature roll: small random extra sentence at high temp
+  if(Number(temp) > 0.85 && Math.random() < 0.4){
+    body += `\n\nAlso: ${sample(['Try mixing metaphors.', 'Consider the opposite approach.', 'You might test with small examples.'])}`;
+  }
+
+  return body;
+}
+
+/* ---------- small generator helpers ---------- */
+function shortSummary(text){
+  if(!text) return 'No prompt provided.';
+  const words = text.split(/\s+/);
+  return words.slice(0,10).join(' ') + (words.length>10 ? '...' : '');
+}
+
+function conciseBullets(text, n){
+  if(!text) return '- No input.';
+  const lines = text.split(/[.?\n]/).filter(Boolean);
+  const bullets = [];
+  for(let i=0;i<n;i++){
+    bullets.push('- ' + (lines[i] ? lines[i].trim().slice(0,80) : sample(['Try clarifying the question.','Consider an example.','Break it into steps.'])));
+  }
+  return bullets.join('\n');
+}
+
+function explainBlocks(text, temp, tone){
+  if(!text) return 'What would you like me to explain?';
+  const parts = [
+    `What it is:\n${describeShort(text)}`,
+    `Why it matters:\n${sample(['Because it reduces complexity.','Because it improves reliability.','Because it helps you scale.'])}`,
+    `Quick steps:\n1) Define 2) Prototype 3) Validate`
+  ];
+  return parts.join('\n\n');
+}
+
+function describeShort(text){
+  if(!text) return '—';
+  if(text.length < 40) return `In simple terms: ${text}.`;
+  return text.split('.').slice(0,1)[0] + '.';
+}
+
+function creativeSpin(text, temp){
+  if(!text) return "I need something to dream about.";
+  // short poem-ish lines
+  const lines = [
+    `${text} — like a coin dropped into the deep.`,
+    `It ripples through thoughts, lighting a quiet street.`,
+    `A character, a feeling, a tiny yet stubborn beat.`
+  ];
+  return lines.join('\n');
+}
+
+function wryExplain(text){
+  if(!text) return "You gave me nothing; I returned sarcasm.";
+  const out = [
+    `${text} — simple if you ignore the many caveats.`,
+    `Step 1: pretend you don't care. Step 2: actually care and debug.`,
+    `If all else fails, read the manual or bribe a senior engineer.`
+  ];
+  return out.join('\n\n');
+}
+
+function technicalExplain(text){
+  if(!text) return "No problem statement given.";
+  const codeExample = `// pseudocode example
+function solve(input){
+  // parse
+  const data = parse(input);
+  // process
+  const result = data.map(x => transform(x));
+  return result;
+}`;
+  return `Problem outline:\n- Input: ${shortSummary(text)}\n- Goal: produce deterministic output\n\nExample:\n${codeExample}`;
+}
+
+/* ---------- UI Rendering ---------- */
+const personaListEl = $('#personaList');
+const messagesEl = $('#messages');
+const chatWindow = $('#chatWindow');
+
+function renderPersonas(){
+  personaListEl.innerHTML = '';
+  PERSONAS.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'persona' + (state.personaId === p.id ? ' active' : '');
+    el.dataset.pid = p.id;
+    el.innerHTML = `
+      <div class="icon" aria-hidden>${p.icon}</div>
+      <div class="meta">
+        <div class="name">${p.name}</div>
+        <div class="desc">${p.description}</div>
+      </div>
+    `;
+    el.addEventListener('click', () => {
+      state.personaId = p.id;
+      const conv = getActiveConv();
+      if(conv) conv.personaId = p.id;
+      saveState();
+      render();
+    });
+    personaListEl.appendChild(el);
+  });
+}
+
+function renderConversationsInSidebar(){
+  // (Simple version: top of sidebar displays brand; create conversation nav is in controls)
+  // Optionally we could show conv list — for brevity we don't here.
+}
+
+function renderMessages(){
+  messagesEl.innerHTML = '';
+  const conv = getActiveConv();
+  if(!conv){
+    messagesEl.innerHTML = `<div class="muted" style="padding:20px">No conversation active. Click "New Conversation" to start.</div>`;
+    $('#panelTitle').textContent = 'No Conversation';
+    $('#activePersonaName').textContent = choosePersona(state.personaId).name;
+    $('#conversationCounter').textContent = 'Messages: 0';
+    return;
+  }
+
+  $('#panelTitle').textContent = conv.name;
+  $('#activePersonaName').textContent = choosePersona(conv.personaId).name;
+  $('#conversationCounter').textContent = 'Messages: ' + conv.messages.length;
+
+  conv.messages.forEach((m, idx) => {
+    const mEl = document.createElement('div');
+    mEl.className = 'msg ' + (m.role === 'user' ? 'user' : 'ai');
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble ' + (m.role === 'user' ? 'user' : 'ai');
+
+    if(m.role === 'user'){
+      bubble.innerHTML = `<div class="meta-line"><div class="timestamp">${fmtTime(m.ts)}</div></div><div>${escapeHtml(m.text).replace(/\n/g,'<br>')}</div>`;
+      mEl.appendChild(bubble);
+    }else{
+      // avatar + bubble for AI
+      const left = document.createElement('div');
+      left.style.display = 'flex';
+      left.style.gap = '12px';
+      left.style.alignItems = 'flex-start';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = choosePersona(conv.personaId).icon || 'A';
+      left.appendChild(avatar);
+      left.appendChild(bubble);
+      bubble.innerHTML = `<div class="meta-line"><div style="font-weight:700">${choosePersona(conv.personaId).name}</div><div class="timestamp">${fmtTime(m.ts)}</div></div><div>${escapeHtml(m.text).replace(/\n/g,'<br>')}</div>`;
+      mEl.appendChild(left);
+    }
+
+    messagesEl.appendChild(mEl);
+
+    // message actions for AI messages
+    if(m.role === 'ai'){
+      const actions = document.createElement('div');
+      actions.className = 'msg-actions';
+      actions.innerHTML = `
+        <button class="icon-btn" data-action="copy">Copy</button>
+        <button class="icon-btn" data-action="regenerate">Regenerate</button>
+        <button class="icon-btn" data-action="delete">Delete</button>
+      `;
+      actions.addEventListener('click', (ev) => {
+        const action = ev.target.dataset.action;
+        if(!action) return;
+        if(action === 'copy') navigator.clipboard.writeText(m.text);
+        if(action === 'regenerate') regenerateFromIndex(idx);
+        if(action === 'delete') { conv.messages.splice(idx,1); saveState(); render(); }
+      });
+      mEl.appendChild(actions);
+    }
+  });
+
+  // scroll to bottom
+  setTimeout(()=> chatWindow.scrollTop = chatWindow.scrollHeight, 60);
+}
+
+/* ---------- Typing / streaming simulation ---------- */
+let streamingCancel = null;
+async function streamReply(convId, fullText, persona){
+  // simulate streaming by revealing text progressively
+  const conv = state.conversations[convId];
+  if(!conv) return;
+  // push a placeholder AI message with empty text
+  const placeholder = { role: 'ai', text: '', ts: nowISO() };
+  conv.messages.push(placeholder);
+  saveState();
+  render();
+
+  // simulate typing speed depending on length
+  const chars = fullText.split('');
+  let current = '';
+  streamingCancel = { cancel: false };
+  for(let i=0;i<chars.length;i++){
+    if(streamingCancel.cancel) break;
+    current += chars[i];
+    placeholder.text = current;
+    // update UI by re-rendering minimal: mutate last message node
+    // simple but effective: full re-render
+    saveState();
+    renderMessages();
+    await wait(randomBetween(5,18)); // ms per char ~ varies
+  }
+  streamingCancel = null;
+  // finish: ensure entire text is set
+  placeholder.text = fullText;
+  placeholder.ts = nowISO();
+  saveState();
+  render();
+}
+
+function cancelStreaming(){
+  if(streamingCancel) streamingCancel.cancel = true;
+}
+
+/* ---------- Send flow ---------- */
+async function handleSend(){
+  const promptInput = $('#promptInput');
+  const raw = promptInput.value.trim();
+  if(!raw) return;
+  const conv = getActiveConv();
+  if(!conv) { alert('No active conversation — creating one.'); createConversation('Conversation', state.personaId); }
+  const targetConv = getActiveConv();
+  // add user message
+  addMessage(targetConv.id, 'user', raw);
+  render();
+
+  // compute persona/tone/temp
+  const persona = choosePersona(targetConv.personaId || state.personaId);
+  const temp = Number($('#tempRange').value);
+  const tone = $('#toneSelect').value;
+
+  // generate reply (fast pseudo-generative)
+  const fullReply = generateReply({persona, prompt: raw, temp, tone});
+
+  // stream reply
+  await streamReply(targetConv.id, fullReply, persona);
+  // clear input
+  promptInput.value = '';
+  $('#conversationCounter').textContent = 'Messages: ' + targetConv.messages.length;
+}
+
+/* regenerate specific message (by index of messages) */
+function regenerateFromIndex(msgIndex){
+  const conv = getActiveConv();
+  if(!conv) return;
+  // find the user message preceding this AI message
+  const prevUserIndex = (() => {
+    for(let i=msgIndex-1;i>=0;i--){
+      if(conv.messages[i].role === 'user') return i;
+    }
+    return null;
+  })();
+  if(prevUserIndex === null){
+    alert('No user message to regenerate from.');
+    return;
+  }
+  const prompt = conv.messages[prevUserIndex].text;
+  // delete the AI message at msgIndex
+  conv.messages.splice(msgIndex,1);
+  saveState();
+  render();
+  // generate a new AI message
+  const persona = choosePersona(conv.personaId);
+  const fullReply = generateReply({persona, prompt, temp: Number($('#tempRange').value), tone: $('#toneSelect').value});
+  streamReply(conv.id, fullReply, persona);
+}
+
+/* ---------- UI Actions ---------- */
+function render(){
+  renderPersonas();
+  renderMessages();
+}
+
+/* ---------- Small helpers ---------- */
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function wait(ms){ return new Promise(res => setTimeout(res, ms)); }
+function randomBetween(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+/* ---------- Export / Import ---------- */
+function exportActiveConversation(){
+  const conv = getActiveConv();
+  if(!conv){ alert('No active conversation to export.'); return; }
+  const blob = new Blob([JSON.stringify(conv, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (conv.name || 'conversation') + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function importConversationFile(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const parsed = JSON.parse(e.target.result);
+      if(!parsed.id){
+        parsed.id = 'conv_' + Math.random().toString(36).slice(2,9);
+      }
+      state.conversations[parsed.id] = parsed;
+      state.activeConvId = parsed.id;
+      saveState(); render();
+      alert('Imported conversation: ' + (parsed.name || parsed.id));
+    }catch(err){ alert('Invalid JSON file.'); }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- Reset / Clear ---------- */
+function clearAllConversations(){
+  if(!confirm('Clear all conversations? This cannot be undone.')) return;
+  state.conversations = {};
+  state.activeConvId = null;
+  saveState();
+  render();
+}
+function resetAll(){
+  if(!confirm('Reset app (clears storage + reload)?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+/* ---------- UI wiring ---------- */
+function wireEvents(){
+  $('#newConvBtn').addEventListener('click', () => {
+    const pid = state.personaId;
+    const name = prompt('Conversation name:', 'Conversation with ' + choosePersona(pid).name) || 'Conversation';
+    createConversation(name, pid);
+  });
+
+  $('#sendBtn').addEventListener('click', handleSend);
+  $('#promptInput').addEventListener('keydown', (ev)=>{
+    if(ev.key === 'Enter' && !ev.shiftKey){
+      ev.preventDefault();
+      handleSend();
+    }
+  });
+
+  $('#exportBtn').addEventListener('click', exportActiveConversation);
+  $('#importBtn').addEventListener('click', ()=> $('#fileInput').click());
+  $('#fileInput').addEventListener('change', (ev)=> {
+    const file = ev.target.files && ev.target.files[0];
+    if(file) importConversationFile(file);
+    ev.target.value = '';
+  });
+  $('#clearAllBtn').addEventListener('click', clearAllConversations);
+  $('#resetBtn').addEventListener('click', resetAll);
+  $('#tempRange').addEventListener('input', (ev)=> $('#tempVal').textContent = ev.target.value);
+
+  $('#copyBtn').addEventListener('click', ()=>{
+    const conv = getActiveConv();
+    if(!conv) return;
+    const text = conv.messages.map(m => `[${m.role}] ${m.text}`).join('\n\n');
+    navigator.clipboard.writeText(text).then(()=> alert('Conversation copied to clipboard.'));
+  });
+
+  // right-click to cancel streaming
+  window.addEventListener('keydown', (ev)=>{
+    if(ev.key === 'Escape') cancelStreaming();
+  });
+
+  // quick init: create one conv if none
+  if(!state.activeConvId || Object.keys(state.conversations).length === 0){
+    createConversation('Welcome', state.personaId);
+    addMessage(state.activeConvId, 'ai', `Hi — I'm ${choosePersona(state.personaId).name}. Try asking me something!`);
+    saveState();
+  }
+}
+
+/* ---------- Initialization ---------- */
+loadState();
+wireEvents();
+render();
+
+/* ---------- End of script ---------- */
+</script>
+</body>
+</html>
